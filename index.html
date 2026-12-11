@@ -59,14 +59,50 @@
   button:active { transform:scale(.99); }
   button:disabled { opacity:.7; cursor:default; }
   #feedback { min-height:23px; text-align:center; color:#c36b8c; font-size:13px; margin:13px 0 0; }
-  .success {
-    display:none; text-align:center; margin-top:17px; padding:21px 13px;
-    border-radius:18px; background:linear-gradient(135deg,#fff0f5,#f5efff);
-    border:1px solid #f1d9e8; color:#9f5479; line-height:1.9;
+  /* ===== 弹窗 ===== */
+  .mask {
+    position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center;
+    padding:22px; background:rgba(89,70,83,.38); backdrop-filter:blur(6px);
+    -webkit-backdrop-filter:blur(6px); animation:fadeIn .28s ease both;
   }
-  .success .emoji { font-size:30px; }
-  .success strong { display:block; font-size:18px; }
-  .code { margin-top:4px; font-size:24px; font-weight:800; letter-spacing:1px; color:#a64f78; }
+  .mask.show { display:flex; }
+  .modal {
+    position:relative; overflow:hidden; width:min(100%,340px); text-align:center;
+    padding:30px 24px 26px; border-radius:26px; color:#9f5479; line-height:1.9;
+    background:linear-gradient(150deg,#fff8fb,#fdf6ff 55%,#fffaf4);
+    border:1px solid #fff; box-shadow:0 26px 70px #7d3d5a4d;
+    animation:pop .42s cubic-bezier(.2,1.5,.4,1) both;
+  }
+  .modal:before {
+    content:""; position:absolute; inset:-40% -30% auto; height:130%;
+    background:radial-gradient(circle at 30% 20%,#ffe3ee 0,transparent 60%),
+               radial-gradient(circle at 78% 8%,#eee2ff 0,transparent 55%);
+    opacity:.9; pointer-events:none;
+  }
+  .modal > * { position:relative; }
+  .modal .emoji { font-size:42px; line-height:1.15; animation:floaty 1.8s ease-in-out infinite; }
+  .modal h2 { margin:4px 0 2px; font-size:19px; color:#a64f78; letter-spacing:.5px; }
+  .modal .hint { font-size:13px; color:#a88898; margin:0 0 13px; }
+  .code {
+    display:inline-block; margin:2px 0 10px; padding:12px 20px; border-radius:15px;
+    font-size:23px; font-weight:800; letter-spacing:1.5px; color:#a64f78;
+    background:#fff; border:1.5px dashed #efc2d6;
+    box-shadow:0 6px 18px #d79bbd22; animation:glow 2.4s ease-in-out infinite;
+  }
+  .modal .wish { font-size:13px; color:#a88898; margin:0 0 20px; }
+  .modal button {
+    margin-top:0; padding:13px; font-size:15px;
+    background:linear-gradient(100deg,#e99bb7,#c9a6e8);
+  }
+  .confetti {
+    position:absolute; top:-12px; width:8px; height:8px; border-radius:2px;
+    animation:fall linear forwards;
+  }
+  @keyframes fadeIn { from { opacity:0 } to { opacity:1 } }
+  @keyframes pop { from { opacity:0; transform:scale(.72) translateY(14px) } to { opacity:1; transform:none } }
+  @keyframes floaty { 0%,100% { transform:translateY(0) } 50% { transform:translateY(-6px) } }
+  @keyframes glow { 0%,100% { box-shadow:0 6px 18px #d79bbd22 } 50% { box-shadow:0 6px 26px #d79bbd66 } }
+  @keyframes fall { to { transform:translateY(120vh) rotate(720deg); opacity:0 } }
   .foot { text-align:center; color:#b69eaa; font-size:11px; margin:16px 0 0; }
 </style>
 </head>
@@ -97,16 +133,21 @@
       <button id="submitBtn" type="submit">提交答案 · 开启惊喜 ♡</button>
     </form>
     <p id="feedback" role="status"></p>
-    <section class="success" id="success" aria-live="polite">
-      <div class="emoji">🎉💗🎁</div>
-      <strong>回答正确！你成功解锁了神秘大奖！</strong>
-      <div>你的惊喜取件码是</div>
-      <div class="code">453-1-110196</div>
-      <div>祝你收获一份好心情 ✨</div>
-    </section>
   </section>
   <p class="foot">✧ 一份藏起来的小小惊喜 ✧</p>
 </main>
+
+<div class="mask" id="mask" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal">
+    <div class="emoji">🎉💗🎁</div>
+    <h2 id="modalTitle">回答正确！</h2>
+    <p class="hint">你成功解锁了神秘大奖 ✨</p>
+    <div>你的惊喜取件码是</div>
+    <div class="code">453-1-110196</div>
+    <p class="wish">祝你收获一份好心情 ♡</p>
+    <button id="closeBtn" type="button">收下这份惊喜</button>
+  </div>
+</div>
 <script>
 const sets = [
   [
@@ -136,17 +177,50 @@ document.getElementById("quiz").addEventListener("submit", event => {
   const values = [1,2,3].map(i => document.getElementById("a"+i).value.trim());
   const ok = values.every((v,i) => v !== "" && Number(v) === chosen[i].answer);
   const feedback = document.getElementById("feedback");
-  const success = document.getElementById("success");
+  const mask = document.getElementById("mask");
   if (ok) {
     feedback.textContent = "";
-    success.style.display = "block";
     document.getElementById("submitBtn").textContent = "已经成功解锁 ♡";
     document.getElementById("submitBtn").disabled = true;
+    openModal();
   } else {
-    success.style.display = "none";
+    mask.classList.remove("show");
     feedback.textContent = "差一点点啦，再检查一下答案哦～";
   }
 });
+
+/* ===== 弹窗与撒花 ===== */
+const mask = document.getElementById("mask");
+
+function openModal() {
+  mask.classList.add("show");
+  burstConfetti();
+}
+
+function closeModal() {
+  mask.classList.remove("show");
+}
+
+function burstConfetti() {
+  const colors = ["#f4a6c4","#d9b8f0","#ffd9a8","#a8dfd0","#f9c6d8"];
+  const modal = mask.querySelector(".modal");
+  for (let i = 0; i < 46; i++) {
+    const bit = document.createElement("i");
+    bit.className = "confetti";
+    bit.style.left = Math.random() * 100 + "%";
+    bit.style.background = colors[i % colors.length];
+    bit.style.width = bit.style.height = (5 + Math.random() * 6).toFixed(1) + "px";
+    bit.style.borderRadius = Math.random() > .5 ? "50%" : "2px";
+    bit.style.animationDuration = (1.8 + Math.random() * 1.8).toFixed(2) + "s";
+    bit.style.animationDelay = (Math.random() * .6).toFixed(2) + "s";
+    modal.appendChild(bit);
+    setTimeout(() => bit.remove(), 4600);
+  }
+}
+
+document.getElementById("closeBtn").addEventListener("click", closeModal);
+mask.addEventListener("click", e => { if (e.target === mask) closeModal(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
 </script>
 </body>
 </html>
